@@ -111,8 +111,12 @@ function Get-SapItem {
     foreach ($n in $Xml.GetElementsByTagName('item')) { ConvertFrom-SapItem -Node $n }
 }
 
-$severityMap = @{ 'SAPControl-GREEN' = 0; 'SAPControl-YELLOW' = 1; 'SAPControl-RED' = 2; 'SAPControl-GRAY' = 2 }
-$worst = 0
+# Process colour -> severity name. Severities are collected in a list and the exit
+# code is derived at the end with literal 'exit N' statements (same pattern as
+# Test-SapPreflight.ps1); 'exit $variable' after changing the variable inside
+# try/catch failed in PowerShell 7 with "Argument types do not match".
+$severityMap = @{ 'SAPControl-GREEN' = 'OK'; 'SAPControl-YELLOW' = 'WARNING'; 'SAPControl-RED' = 'CRITICAL'; 'SAPControl-GRAY' = 'CRITICAL' }
+$severities = New-Object System.Collections.Generic.List[string]
 $rows = New-Object System.Collections.Generic.List[object]
 $wpRows = New-Object System.Collections.Generic.List[object]
 
@@ -120,9 +124,9 @@ foreach ($c in $ComputerName) {
     try {
         $xml = Invoke-SapControl -Computer $c -Method 'GetProcessList'
         foreach ($p in (Get-SapItem -Xml $xml)) {
-            $sev = $severityMap[[string]$p['dispstatus']]
-            if ($null -eq $sev) { $sev = 2 }
-            if ($sev -gt $worst) { $worst = $sev }
+            $colour = [string]$p['dispstatus']
+            if ($severityMap.ContainsKey($colour)) { $severities.Add($severityMap[$colour]) }
+            else { $severities.Add('CRITICAL') }
             # Build the object first: inside a method call like .Add(...) PowerShell would
             # treat the comma of "-replace 'a', 'b'" as an argument separator.
             $status = ([string]$p['dispstatus']).Replace('SAPControl-', '')
@@ -139,7 +143,7 @@ foreach ($c in $ComputerName) {
         }
     }
     catch {
-        $worst = 2
+        $severities.Add('CRITICAL')
         Write-Warning ("{0}: sapstartsrv not reachable on port {1} - {2}" -f $c, $Port, $_.Exception.Message)
         $row = [pscustomobject]@{
             Host = $c; Port = $Port; Process = '-'; Status = 'UNREACHABLE'
@@ -167,10 +171,19 @@ foreach ($c in $ComputerName) {
 }
 
 if ($AsJson) {
-    ConvertTo-Json -InputObject ([pscustomobject]@{ Processes = @($rows); WorkProcesses = @($wpRows) }) -Depth 4 | Write-Output
+    # Plain arrays via ToArray(): wrapping a generic List in @() inside a hashtable
+    # literal can fail in PowerShell 7 with "Argument types do not match".
+    [object[]] $processArray = $rows.ToArray()
+    [object[]] $wpArray = $wpRows.ToArray()
+    $result = New-Object -TypeName psobject
+    $result | Add-Member -MemberType NoteProperty -Name Processes -Value $processArray
+    $result | Add-Member -MemberType NoteProperty -Name WorkProcesses -Value $wpArray
+    ConvertTo-Json -InputObject $result -Depth 4 | Write-Output
 }
 else {
     $rows | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
     if ($WorkProcesses) { $wpRows | Format-Table -AutoSize | Out-String -Width 250 | Write-Output }
 }
-exit $worst
+if ($severities.Contains('CRITICAL')) { exit 2 }
+if ($severities.Contains('WARNING')) { exit 1 }
+exit 0

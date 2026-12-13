@@ -1,8 +1,8 @@
 # Pester 5 tests: Get-SapInstanceStatus.ps1 against the Python mock sapstartsrv.
 # Run: Invoke-Pester -Path tests/powershell -Output Detailed
 #
-# The script is invoked in-process with hashtable splatting, so a parameter or
-# runtime error surfaces with its real message instead of only "exit code 1".
+# The script runs in its own pwsh process (like in production). On failure the
+# assertion message contains exit code, stdout and stderr of that process.
 
 BeforeAll {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -37,11 +37,38 @@ BeforeAll {
     }
 
     function Invoke-SapStatus {
+        # Runs the script in its own pwsh process: exit code and output come straight
+        # from the process, exactly as an operator or a monitoring system would see them.
         param([Parameter(Mandatory)] [hashtable] $Parameters)
-        $global:LASTEXITCODE = 0
-        # Capture output, warnings and errors as text; 'exit N' inside the script sets $LASTEXITCODE.
-        $text = & $script:StatusScript @Parameters *>&1 | Out-String
-        [pscustomobject]@{ ExitCode = $global:LASTEXITCODE; Output = $text }
+        $argList = @('-NoProfile', '-NonInteractive', '-File', "`"$script:StatusScript`"")
+        foreach ($key in $Parameters.Keys) {
+            $value = $Parameters[$key]
+            if ($value -is [bool]) {
+                if ($value) { $argList += "-$key" }
+            }
+            else {
+                $argList += "-$key"
+                $argList += "$value"
+            }
+        }
+        $pwshExe = (Get-Process -Id $PID).Path
+        $outFile = [System.IO.Path]::GetTempFileName()
+        $errFile = [System.IO.Path]::GetTempFileName()
+        try {
+            $proc = Start-Process -FilePath $pwshExe -ArgumentList $argList -NoNewWindow -Wait -PassThru `
+                -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+            $stdout = Get-Content -Path $outFile -Raw
+            $stderr = Get-Content -Path $errFile -Raw
+            [pscustomobject]@{
+                ExitCode = $proc.ExitCode
+                Output   = "$stdout"
+                Errors   = "$stderr"
+                All      = "exit=$($proc.ExitCode)`nSTDOUT:`n$stdout`nSTDERR:`n$stderr"
+            }
+        }
+        finally {
+            Remove-Item -Path $outFile, $errFile -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -52,13 +79,13 @@ Describe 'Get-SapInstanceStatus' {
 
         It 'returns exit code 2 when a process is GRAY' {
             $r = Invoke-SapStatus @{ ComputerName = '127.0.0.1'; Port = $script:MockBusy.Port; AsJson = $true }
-            $r.ExitCode | Should -Be 2 -Because $r.Output
+            $r.ExitCode | Should -Be 2 -Because $r.All
         }
 
         It 'reports every process with its status as JSON' {
             $r = Invoke-SapStatus @{ ComputerName = '127.0.0.1'; Port = $script:MockBusy.Port; AsJson = $true }
             $json = $r.Output | ConvertFrom-Json
-            @($json.Processes).Count | Should -Be 4 -Because $r.Output
+            @($json.Processes).Count | Should -Be 4 -Because $r.All
             ($json.Processes | Where-Object Process -EQ 'icman').Status | Should -Be 'GRAY'
             ($json.Processes | Where-Object Process -EQ 'disp+work').Status | Should -Be 'YELLOW'
         }
@@ -66,7 +93,7 @@ Describe 'Get-SapInstanceStatus' {
         It 'reads the work process table' {
             $r = Invoke-SapStatus @{ ComputerName = '127.0.0.1'; Port = $script:MockBusy.Port; WorkProcesses = $true; AsJson = $true }
             $json = $r.Output | ConvertFrom-Json
-            @($json.WorkProcesses).Count | Should -Be 8 -Because $r.Output
+            @($json.WorkProcesses).Count | Should -Be 8 -Because $r.All
             ($json.WorkProcesses | Where-Object No -EQ '0').Program | Should -Be 'ZFI_OPEN_ITEMS_REPORT'
         }
     }
@@ -77,8 +104,8 @@ Describe 'Get-SapInstanceStatus' {
 
         It 'returns exit code 0 when all processes are GREEN' {
             $r = Invoke-SapStatus @{ ComputerName = '127.0.0.1'; Port = $script:MockOk.Port }
-            $r.ExitCode | Should -Be 0 -Because $r.Output
-            $r.Output | Should -Match 'disp\+work'
+            $r.ExitCode | Should -Be 0 -Because $r.All
+            $r.Output | Should -Match 'disp\+work' -Because $r.All
         }
     }
 
@@ -88,8 +115,8 @@ Describe 'Get-SapInstanceStatus' {
             Stop-Process -Id $m.Process.Id -Force
             Start-Sleep -Milliseconds 500
             $r = Invoke-SapStatus @{ ComputerName = '127.0.0.1'; Port = $m.Port; TimeoutSec = 3; AsJson = $true }
-            $r.ExitCode | Should -Be 2 -Because $r.Output
-            $r.Output | Should -Match 'UNREACHABLE'
+            $r.ExitCode | Should -Be 2 -Because $r.All
+            ($r.Output + $r.Errors) | Should -Match 'UNREACHABLE' -Because $r.All
         }
     }
 }

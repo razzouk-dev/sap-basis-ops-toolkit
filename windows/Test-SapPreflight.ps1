@@ -65,13 +65,14 @@ function Add-Result {
         [string] $Recommendation = '',
         [string] $Reference = ''
     )
-    $script:Results.Add([pscustomobject]@{
-            Severity       = $Severity
-            Check          = $Check
-            Message        = $Message
-            Recommendation = $Recommendation
-            Reference      = $Reference
-        })
+    $entry = [pscustomobject]@{
+        Severity       = $Severity
+        Check          = $Check
+        Message        = $Message
+        Recommendation = $Recommendation
+        Reference      = $Reference
+    }
+    $script:Results.Add($entry)
 }
 
 function Invoke-Check {

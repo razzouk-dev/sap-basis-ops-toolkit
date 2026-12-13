@@ -75,12 +75,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Install PSScriptAnalyzer and Pester 5
+      - name: Install PSScriptAnalyzer and Pester 5.7.1 (tests are written for Pester 5)
         shell: pwsh
         run: |
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
           Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force
-          Install-Module -Name Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
       - name: PSScriptAnalyzer (fails on errors, lists warnings)
         shell: pwsh
         run: |
@@ -91,7 +91,7 @@ jobs:
       - name: Pester
         shell: pwsh
         run: |
-          Import-Module Pester -MinimumVersion 5.5.0
+          Import-Module Pester -RequiredVersion 5.7.1
           New-Item -ItemType Directory -Force -Path reports | Out-Null
           $cfg = New-PesterConfiguration
           $cfg.Run.Path = 'tests/powershell'

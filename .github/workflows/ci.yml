@@ -86,8 +86,17 @@ jobs:
         run: |
           $r = Invoke-ScriptAnalyzer -Path windows -Recurse -Settings windows/PSScriptAnalyzerSettings.psd1
           $r | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message | Out-String -Width 250
-          $errors = @($r | Where-Object Severity -eq 'Error')
+          # Syntax errors have severity 'ParseError', not 'Error' - fail on both.
+          $errors = @($r | Where-Object { $_.Severity -in @('Error', 'ParseError') })
           if ($errors.Count -gt 0) { throw "$($errors.Count) PSScriptAnalyzer error(s)" }
+          # Belt and braces: let the PowerShell parser itself check every script.
+          $parseErrors = 0
+          Get-ChildItem -Path windows, tests/powershell -Filter *.ps1 -Recurse | ForEach-Object {
+            $tokens = $null; $errs = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errs) | Out-Null
+            foreach ($e in $errs) { Write-Host "::error file=$($_.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $parseErrors++ }
+          }
+          if ($parseErrors -gt 0) { throw "$parseErrors PowerShell parse error(s)" }
       - name: Pester
         shell: pwsh
         run: |

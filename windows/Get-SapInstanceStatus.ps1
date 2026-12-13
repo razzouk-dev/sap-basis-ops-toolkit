@@ -123,32 +123,41 @@ foreach ($c in $ComputerName) {
             $sev = $severityMap[[string]$p['dispstatus']]
             if ($null -eq $sev) { $sev = 2 }
             if ($sev -gt $worst) { $worst = $sev }
-            $rows.Add([pscustomobject]@{
-                    Host     = $c
-                    Port     = $Port
-                    Process  = $p['name']
-                    Status   = ([string]$p['dispstatus']) -replace '^SAPControl-', ''
-                    Text     = $p['textstatus']
-                    Started  = $p['starttime']
-                    ProcessId = $p['pid']
-                })
+            # Build the object first: inside a method call like .Add(...) PowerShell would
+            # treat the comma of "-replace 'a', 'b'" as an argument separator.
+            $status = ([string]$p['dispstatus']).Replace('SAPControl-', '')
+            $row = [pscustomobject]@{
+                Host      = $c
+                Port      = $Port
+                Process   = $p['name']
+                Status    = $status
+                Text      = $p['textstatus']
+                Started   = $p['starttime']
+                ProcessId = $p['pid']
+            }
+            $rows.Add($row)
         }
     }
     catch {
         $worst = 2
         Write-Warning ("{0}: sapstartsrv not reachable on port {1} - {2}" -f $c, $Port, $_.Exception.Message)
-        $rows.Add([pscustomobject]@{ Host = $c; Port = $Port; Process = '-'; Status = 'UNREACHABLE'; Text = $_.Exception.Message; Started = ''; ProcessId = '' })
+        $row = [pscustomobject]@{
+            Host = $c; Port = $Port; Process = '-'; Status = 'UNREACHABLE'
+            Text = $_.Exception.Message; Started = ''; ProcessId = ''
+        }
+        $rows.Add($row)
     }
 
     if ($WorkProcesses) {
         try {
             $xml = Invoke-SapControl -Computer $c -Method 'ABAPGetWPTable' -Params '<activeOnly>false</activeOnly>'
             foreach ($w in (Get-SapItem -Xml $xml)) {
-                $wpRows.Add([pscustomobject]@{
-                        Host = $c; No = $w['No']; Type = $w['Typ']; Status = $w['Status']; Reason = $w['Reason']
-                        Errors = $w['Err']; TimeSec = $w['Time']; Program = $w['Program']; Client = $w['Client']
-                        User = $w['User']; Action = $w['Action']; Table = $w['Table']
-                    })
+                $wpRow = [pscustomobject]@{
+                    Host = $c; No = $w['No']; Type = $w['Typ']; Status = $w['Status']; Reason = $w['Reason']
+                    Errors = $w['Err']; TimeSec = $w['Time']; Program = $w['Program']; Client = $w['Client']
+                    User = $w['User']; Action = $w['Action']; Table = $w['Table']
+                }
+                $wpRows.Add($wpRow)
             }
         }
         catch {

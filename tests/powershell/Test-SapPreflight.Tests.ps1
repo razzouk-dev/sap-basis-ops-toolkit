@@ -5,15 +5,15 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    $repo = Resolve-Path (Join-Path $PSScriptRoot '..' '..')
-    $script:Script = Join-Path $repo 'windows' 'Test-SapPreflight.ps1'
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+    $script:PreflightScript = Join-Path $repoRoot 'windows/Test-SapPreflight.ps1'
 }
 
 Describe 'Test-SapPreflight' -Skip:(-not $script:onWindows) {
     BeforeAll {
         $script:json = Join-Path ([System.IO.Path]::GetTempPath()) ("preflight_{0}.json" -f [guid]::NewGuid())
         $drive = $env:SystemDrive.TrimEnd(':')
-        & pwsh -NoProfile -NonInteractive -File $script:Script -SapDrive $drive -JsonPath $script:json -Quiet | Out-Null
+        & pwsh -NoProfile -NonInteractive -File $script:PreflightScript -SapDrive $drive -JsonPath $script:json -Quiet | Out-Null
         $script:exitCode = $LASTEXITCODE
         $script:results = Get-Content $script:json -Raw | ConvertFrom-Json
     }
@@ -40,7 +40,7 @@ Describe 'Test-SapPreflight' -Skip:(-not $script:onWindows) {
     }
 
     It 'rejects an invalid instance number' {
-        & pwsh -NoProfile -NonInteractive -File $script:Script -InstanceNumber 'abc' -Quiet 2>&1 | Out-Null
+        & pwsh -NoProfile -NonInteractive -File $script:PreflightScript -InstanceNumber 'abc' -Quiet 2>&1 | Out-Null
         $LASTEXITCODE | Should -Not -Be 0
     }
 }

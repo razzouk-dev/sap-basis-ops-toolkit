@@ -1,0 +1,8 @@
+---------------------------------------------------
+trc file: "dev_disp", trc level: 1, release: "789"
+---------------------------------------------------
+M Sun Dec 13 10:41:09:530 2026
+M  DpHdlDeadWp: W6 (pid=2307) terminated automatically
+M  DpWpDynCreate: created new work process W6-2412
+M Sun Dec 13 12:30:00:001 2026
+M  *** ERROR => NiPConnect2: 10.10.20.31:3301: connect (111: Connection refused) [nixxi.cpp 3421]

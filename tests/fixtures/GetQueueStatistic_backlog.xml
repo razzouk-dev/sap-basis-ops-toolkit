@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SAPControl="urn:SAPControl" xmlns:SAPCCMS="urn:SAPCCMS" xmlns:SAPHostControl="urn:SAPHostControl" xmlns:SAPOscol="urn:SAPOscol" xmlns:SAPDSR="urn:SAPDSR">
+<SOAP-ENV:Header><sapsess:Session xmlns:sapsess="http://www.sap.com/webas/630/soap/features/session/"><enableSession>true</enableSession></sapsess:Session></SOAP-ENV:Header>
+<SOAP-ENV:Body><SAPControl:GetQueueStatisticResponse><queue>
+<item><Typ>ABAP/NOWP</Typ><Now>0</Now><High>4</High><Max>14000</Max><Writes>18231</Writes><Reads>18231</Reads></item>
+<item><Typ>ABAP/DIA</Typ><Now>23</Now><High>41</High><Max>14000</Max><Writes>9921</Writes><Reads>9898</Reads></item>
+<item><Typ>ABAP/UPD</Typ><Now>0</Now><High>2</High><Max>14000</Max><Writes>312</Writes><Reads>312</Reads></item>
+<item><Typ>ABAP/BTC</Typ><Now>0</Now><High>3</High><Max>14000</Max><Writes>88</Writes><Reads>88</Reads></item>
+</queue></SAPControl:GetQueueStatisticResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>

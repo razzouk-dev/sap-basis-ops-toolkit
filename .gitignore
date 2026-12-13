@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local data - may contain hostnames, users, IPs
+lab/.env
+data/
+reports/
+monitoring/targets.yml
+ansible/inventory.ini
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

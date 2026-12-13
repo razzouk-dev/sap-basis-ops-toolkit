@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SAPControl="urn:SAPControl" xmlns:SAPCCMS="urn:SAPCCMS" xmlns:SAPHostControl="urn:SAPHostControl" xmlns:SAPOscol="urn:SAPOscol" xmlns:SAPDSR="urn:SAPDSR">
+<SOAP-ENV:Header><sapsess:Session xmlns:sapsess="http://www.sap.com/webas/630/soap/features/session/"><enableSession>true</enableSession></sapsess:Session></SOAP-ENV:Header>
+<SOAP-ENV:Body><SAPControl:GetSystemInstanceListResponse><instance>
+<item><hostname>vhcala4hci</hostname><instanceNr>0</instanceNr><httpPort>50000</httpPort><httpsPort>50001</httpsPort><startPriority>3</startPriority><features>ABAP|GATEWAY|ICMAN|IGS</features><dispstatus>SAPControl-GREEN</dispstatus></item>
+<item><hostname>vhcala4hci</hostname><instanceNr>1</instanceNr><httpPort>50100</httpPort><httpsPort>50101</httpsPort><startPriority>1</startPriority><features>MESSAGESERVER|ENQUE</features><dispstatus>SAPControl-GREEN</dispstatus></item>
+</instance></SAPControl:GetSystemInstanceListResponse></SOAP-ENV:Body></SOAP-ENV:Envelope>

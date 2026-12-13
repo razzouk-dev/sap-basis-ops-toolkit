@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  lint:
+    name: Lint (ruff, mypy, shellcheck)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e ".[lint]"
+      - name: ruff check
+        run: ruff check --output-format=github .
+      - name: ruff format
+        run: ruff format --check .
+      - name: mypy (strict)
+        run: mypy
+      - name: shellcheck
+        run: shellcheck lab/*.sh
+
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -e ".[test]"
+      - name: pytest
+        run: pytest --cov --cov-report=term --cov-report=xml
+      - name: Coverage gate (Linux only - the Linux preflight is skipped on Windows)
+        if: runner.os == 'Linux'
+        run: coverage report --fail-under=80
+      - name: Upload coverage
+        if: runner.os == 'Linux' && matrix.python == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+  powershell:
+    name: PowerShell (PSScriptAnalyzer, Pester)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install PSScriptAnalyzer and Pester 5
+        shell: pwsh
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force
+          Install-Module -Name Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+      - name: PSScriptAnalyzer (fails on errors, lists warnings)
+        shell: pwsh
+        run: |
+          $r = Invoke-ScriptAnalyzer -Path windows -Recurse -Settings windows/PSScriptAnalyzerSettings.psd1
+          $r | Format-Table -AutoSize RuleName, Severity, ScriptName, Line, Message | Out-String -Width 250
+          $errors = @($r | Where-Object Severity -eq 'Error')
+          if ($errors.Count -gt 0) { throw "$($errors.Count) PSScriptAnalyzer error(s)" }
+      - name: Pester
+        shell: pwsh
+        run: |
+          Import-Module Pester -MinimumVersion 5.5.0
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          $cfg = New-PesterConfiguration
+          $cfg.Run.Path = 'tests/powershell'
+          $cfg.Run.Exit = $true
+          $cfg.Output.Verbosity = 'Detailed'
+          $cfg.TestResult.Enabled = $true
+          $cfg.TestResult.OutputPath = 'reports/pester.xml'
+          Invoke-Pester -Configuration $cfg
+      - name: Real preflight report of the Windows runner
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path reports | Out-Null
+          & ./windows/Test-SapPreflight.ps1 -SapDrive C -JsonPath reports/preflight_windows_runner.json
+          "Test-SapPreflight exit code: $LASTEXITCODE (0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN)"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports-windows
+          path: reports/
+
+  ansible:
+    name: Ansible syntax check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install ansible
+      - name: Syntax check
+        run: |
+          for pb in ansible/playbooks/*.yml; do
+            ansible-playbook -i ansible/inventory.example.ini --syntax-check "$pb"
+          done
+
+  reports:
+    name: Real Linux preflight report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -e .
+      - name: Run checks on the GitHub runner (WARNING/CRITICAL expected - Ubuntu is not SLES/RHEL)
+        run: |
+          set +e
+          sapbasis preflight -f md -o reports/preflight_ubuntu_runner.md
+          echo "preflight exit code: $?"
+          sapbasis triage examples/workdir_incident -f html -o reports/triage_example.html
+          echo "triage exit code: $?"
+          cat reports/preflight_ubuntu_runner.md >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reports-linux
+          path: reports/

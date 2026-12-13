@@ -1,0 +1,18 @@
+---------------------------------------------------
+trc file: "dev_w0", trc level: 1, release: "789"
+---------------------------------------------------
+M Sun Dec 13 07:58:01:204 2026
+M  ThInit: running on host vhcala4hci
+B  dbmyclu : info : my major identification is 3232235777, minor one 0.
+B  Connected to DB with connection 0 (HDB/vhcala4hci:30213)
+M Sun Dec 13 09:14:22:877 2026
+C  SQLDBC client trace: connection lost, error code -10709
+C  *** ERROR => SQL error -10709: Connection failed (RTE:[89006] System call 'connect' failed, rc=111:Connection refused {vhcala4hci:30213})  [dbhdbsql.cpp  1312]
+B  ***LOG BV4=> reconnect state is set for the work process [dbsh  1204]
+B  ThHdlReconnect: reconnect to DB failed, retry in 20s
+C  *** ERROR => SQL error -10709: Connection failed (RTE:[89006] System call 'connect' failed, rc=111:Connection refused {vhcala4hci:30213})  [dbhdbsql.cpp  1312]
+M Sun Dec 13 09:16:03:100 2026
+B  Connected to DB with connection 0 (HDB/vhcala4hci:30213)
+M Sun Dec 13 11:02:44:019 2026
+A  TSV_TNEW_PAGE_ALLOC_FAILED in program ZFI_OPEN_ITEMS_REPORT
+M  WP has reached abap/heaplimit=40000000 ; switching to PRIV mode

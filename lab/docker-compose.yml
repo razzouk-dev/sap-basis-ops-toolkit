@@ -1,0 +1,34 @@
+# SAP ABAP Cloud Developer Trial (AS ABAP on SAP HANA) as a local lab system.
+#   SID A4H, ABAP instance 00, hostname vhcala4hci (mandatory)
+#   Requirements: 4 CPU, 16 GB RAM (32 GB recommended), ~150 GB disk
+#   Docs: https://github.com/SAP-docs/abap-platform-trial-image
+#
+# Usage:
+#   cp .env.example .env   # pick a current tag from Docker Hub
+#   docker compose up      # first start takes 10-30 minutes
+#   docker compose stop    # graceful stop - SAP + HANA need time (see stop_grace_period)
+services:
+  a4h:
+    image: sapse/abap-cloud-developer-trial:${A4H_TAG:?set A4H_TAG in lab/.env}
+    container_name: a4h
+    hostname: vhcala4hci
+    stdin_open: true
+    tty: true
+    stop_grace_period: 2h
+    # The trial checks the SAP license terms at container creation.
+    command: ["-agree-to-sap-license", "-skip-limits-check"]
+    sysctls:
+      kernel.shmmni: "32768"
+      kernel.msgmni: "1024"
+      kernel.sem: "1250 256000 100 8192"
+    ulimits:
+      nofile: {soft: 1048576, hard: 1048576}
+    ports:
+      - "3200:3200"     # dispatcher  32NN  (SAP GUI)
+      - "3300:3300"     # gateway     33NN  (RFC)
+      - "50000:50000"   # ICM HTTP
+      - "50001:50001"   # ICM HTTPS
+      - "50013:50013"   # sapstartsrv 5NN13 (SAPControl SOAP)  <- used by this toolkit
+      - "50014:50014"   # sapstartsrv 5NN14 (SAPControl HTTPS)
+      - "30213:30213"   # HANA SQL port of tenant HDB
+      - "8443:8443"     # SAP Cloud Connector

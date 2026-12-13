@@ -1,0 +1,115 @@
+---
+# Prepares SLES / RHEL hosts for an SAP NetWeaver / ABAP Platform installation.
+# Mirrors the checks of 'sapbasis preflight' so check and fix use the same values.
+#   ansible-playbook -i inventory.ini playbooks/linux_prepare_sap.yml --check --diff
+#
+# For production also consider the official roles/tools:
+#   RHEL: rhel-system-roles.sap_general_preconfigure / sap_netweaver_preconfigure
+#   SLES: saptune (solution NETWEAVER)
+- name: Prepare Linux for SAP
+  hosts: sap_app
+  become: true
+  vars:
+    sap_sysctl:
+      vm.max_map_count: "2147483647"
+      kernel.shmmni: "32768"
+      kernel.sem: "1250 256000 100 8192"
+    sap_nofile: 1048576
+    sap_swap_file: /swapfile_sap
+    sap_swap_gb: 0            # >0 creates a swap file of this size if no swap exists
+    sap_dirs: [/usr/sap, /sapmnt]
+
+  tasks:
+    - name: Fail on unsupported OS family
+      ansible.builtin.assert:
+        that: ansible_os_family in ['Suse', 'RedHat']
+        fail_msg: "{{ ansible_distribution }} is not supported for productive SAP (SAP Note 2369910)"
+      tags: [os]
+
+    - name: Install uuidd and helper packages
+      ansible.builtin.package:
+        name: [uuidd, tcsh, libaio]
+        state: present
+      tags: [packages]
+
+    - name: Enable uuidd socket (SAP Note 1391070)
+      ansible.builtin.systemd:
+        name: uuidd.socket
+        enabled: true
+        state: started
+      tags: [uuidd]
+
+    - name: Kernel parameters (SAP Notes 2578899 / 2772999 / 3108316)
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/90-sap.conf
+        reload: true
+      loop: "{{ sap_sysctl | dict2items }}"
+      tags: [sysctl]
+
+    - name: Ensure group sapsys exists
+      ansible.builtin.group:
+        name: sapsys
+        gid: 79
+      tags: [limits]
+
+    - name: Open-file limits for sapsys
+      ansible.builtin.copy:
+        dest: /etc/security/limits.d/99-sap.conf
+        mode: "0644"
+        content: |
+          # managed by ansible - sap-basis-ops-toolkit
+          @sapsys hard nofile {{ sap_nofile }}
+          @sapsys soft nofile {{ sap_nofile }}
+          @sapsys hard nproc  unlimited
+          @sapsys soft nproc  unlimited
+      tags: [limits]
+
+    - name: Hostname must be <= 13 characters (SAP Note 611361)
+      ansible.builtin.assert:
+        that: ansible_hostname | length <= 13
+        fail_msg: "Hostname {{ ansible_hostname }} too long - use a virtual hostname"
+      tags: [hostname]
+
+    - name: Hostname resolves to the real IP in /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '\s{{ ansible_hostname }}(\s|$)'
+        line: "{{ ansible_default_ipv4.address }} {{ ansible_fqdn }} {{ ansible_hostname }}"
+      tags: [hostname]
+
+    - name: Create SAP directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ sap_dirs }}"
+      tags: [dirs]
+
+    - name: Swap file when no swap is configured (SAP Note 1597355)
+      when: sap_swap_gb | int > 0 and ansible_swaptotal_mb == 0
+      tags: [swap]
+      block:
+        - name: Allocate swap file
+          ansible.builtin.command: "fallocate -l {{ sap_swap_gb }}G {{ sap_swap_file }}"
+          args: {creates: "{{ sap_swap_file }}"}
+        - name: Permissions
+          ansible.builtin.file: {path: "{{ sap_swap_file }}", mode: "0600"}
+        - name: mkswap + swapon
+          ansible.builtin.shell: "mkswap {{ sap_swap_file }} && swapon {{ sap_swap_file }}"
+          changed_when: true
+        - name: Persist in fstab
+          ansible.posix.mount:
+            src: "{{ sap_swap_file }}"
+            path: none
+            fstype: swap
+            opts: sw
+            state: present
+
+    - name: Enable time synchronisation
+      ansible.builtin.systemd:
+        name: chronyd
+        enabled: true
+        state: started
+      tags: [time]

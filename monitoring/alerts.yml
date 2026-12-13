@@ -1,0 +1,35 @@
+groups:
+  - name: sap-basis
+    rules:
+      - alert: SapStartsrvDown
+        expr: sap_up == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "sapstartsrv of {{ $labels.instance }} not reachable"
+          runbook: docs/runbooks/03-incident-triage.md
+      - alert: SapProcessNotGreen
+        expr: sap_process_state > 0
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.process }} on {{ $labels.instance }} is not GREEN"
+      - alert: SapDialogWorkProcessesExhausted
+        expr: |
+          sum by (instance) (sap_workprocesses{type="DIA",status=~"Run|Hold"})
+            / sum by (instance) (sap_workprocesses{type="DIA"}) > 0.9
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "More than 90% dialog WPs busy on {{ $labels.instance }}"
+      - alert: SapDispatcherQueueBacklog
+        expr: sap_dispatcher_queue_now{queue="ABAP/DIA"} > 10
+        for: 3m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} requests waiting in DIA queue on {{ $labels.instance }}"
+      - alert: SapLongRunningWorkProcess
+        expr: sap_wp_runtime_seconds{type="DIA"} > 600
+        labels: {severity: warning}
+        annotations:
+          summary: "DIA WP {{ $labels.wp }} on {{ $labels.instance }} runs > 10 min"

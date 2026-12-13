@@ -1,0 +1,60 @@
+---
+# Controlled start/stop of a complete SAP system with sapcontrol, e.g. for a
+# patch window. Run against ONE host of the system (sapcontrol acts system-wide).
+#   ansible-playbook -i inventory.ini playbooks/sap_start_stop.yml -e sap_action=stop -l sapapp01*
+- name: Start/stop SAP system
+  hosts: sap_app
+  become: true
+  become_user: "{{ sap_sid | lower }}adm"
+  vars:
+    sap_action: status        # status | stop | start | restart
+    sap_timeout: 1200
+  tasks:
+    - name: Validate action
+      ansible.builtin.assert:
+        that: sap_action in ['status', 'stop', 'start', 'restart']
+
+    - name: Stop system (all instances, reverse start priority)
+      when: sap_action in ['stop', 'restart']
+      ansible.builtin.command: "sapcontrol -nr {{ sap_instance_nr }} -function StopSystem ALL"
+      changed_when: true
+
+    - name: Wait until every instance is GRAY (stopped)
+      when: sap_action in ['stop', 'restart']
+      ansible.builtin.command: "sapcontrol -nr {{ sap_instance_nr }} -function GetSystemInstanceList"
+      register: sil_stop
+      changed_when: false
+      failed_when: false
+      until: >-
+        sil_stop.stdout_lines | select('search', ', (GREEN|YELLOW|RED)$') | list | length == 0
+        and sil_stop.stdout is search('GRAY')
+      retries: "{{ (sap_timeout | int / 10) | int }}"
+      delay: 10
+
+    - name: Start system (all instances, respects start priority)
+      when: sap_action in ['start', 'restart']
+      ansible.builtin.command: "sapcontrol -nr {{ sap_instance_nr }} -function StartSystem ALL"
+      changed_when: true
+
+    - name: Wait until every instance is GREEN
+      when: sap_action in ['start', 'restart']
+      ansible.builtin.command: "sapcontrol -nr {{ sap_instance_nr }} -function GetSystemInstanceList"
+      register: sil_start
+      changed_when: false
+      failed_when: false
+      until: >-
+        sil_start.stdout_lines | select('search', ', (GRAY|YELLOW|RED)$') | list | length == 0
+        and sil_start.stdout is search('GREEN')
+      retries: "{{ (sap_timeout | int / 10) | int }}"
+      delay: 10
+
+    - name: System instance list
+      ansible.builtin.command: "sapcontrol -nr {{ sap_instance_nr }} -function GetSystemInstanceList"
+      register: sil
+      changed_when: false
+      # sapcontrol returns 0 on success for this function, 1 on error
+      failed_when: sil.rc == 1
+
+    - name: Show result
+      ansible.builtin.debug:
+        msg: "{{ sil.stdout_lines }}"

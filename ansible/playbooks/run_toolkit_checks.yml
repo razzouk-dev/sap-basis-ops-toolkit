@@ -1,0 +1,47 @@
+---
+# Copies the toolkit to all hosts, runs preflight + triage and fetches the
+# HTML reports to ./reports/<host>/ on the control node.
+- name: Run sap-basis-ops-toolkit checks
+  hosts: sap_app
+  become: true
+  vars:
+    toolkit_dir: /opt/sap-basis-ops-toolkit
+    workdir: "/usr/sap/{{ sap_sid }}/D{{ sap_instance_nr }}/work"
+  tasks:
+    - name: Copy toolkit package
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../src/sapbasis"
+        dest: "{{ toolkit_dir }}/"
+        mode: preserve
+
+    - name: Python dependencies
+      ansible.builtin.pip:
+        name: [requests, PyYAML]
+
+    - name: Preflight
+      ansible.builtin.command:
+        cmd: "python3 -m sapbasis preflight --nr {{ sap_instance_nr }} -f html -o /tmp/preflight.html"
+        chdir: "{{ toolkit_dir }}"
+      register: pre
+      changed_when: false
+      failed_when: pre.rc == 3
+
+    - name: Triage of the work directory
+      ansible.builtin.command:
+        cmd: "python3 -m sapbasis triage {{ workdir }} -f html -o /tmp/triage.html"
+        chdir: "{{ toolkit_dir }}"
+      register: tri
+      changed_when: false
+      failed_when: false
+
+    - name: Fetch reports
+      ansible.builtin.fetch:
+        src: "/tmp/{{ item }}"
+        dest: "reports/{{ inventory_hostname }}/"
+        flat: true
+      loop: [preflight.html, triage.html]
+      failed_when: false
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg: "preflight rc={{ pre.rc }} (0 OK/1 WARN/2 CRIT), triage rc={{ tri.rc }}"

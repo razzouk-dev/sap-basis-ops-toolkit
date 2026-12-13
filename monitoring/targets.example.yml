@@ -1,0 +1,8 @@
+# Targets for 'sapbasis exporter -c monitoring/targets.yml'
+# Passwords are never stored here - only the name of an environment variable.
+targets:
+  - name: A4H_D00
+    host: localhost
+    instance_nr: "00"
+    user: a4hadm
+    password_env: A4H_ADM_PW

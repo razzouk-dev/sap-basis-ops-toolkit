@@ -1,0 +1,184 @@
+{
+  "title": "SAP Linux Preflight",
+  "generated": "2026-12-13T19:23:27+00:00",
+  "collector_host": "vm",
+  "tool_version": "1.1.0",
+  "overall": "CRITICAL",
+  "findings": [
+    {
+      "check": "os",
+      "severity": "WARNING",
+      "message": "Ubuntu 24.04.5 LTS (ID=ubuntu) is not SLES/SLES for SAP/RHEL - not supported for productive SAP",
+      "recommendation": "Use only for lab/training. Productive systems need SLES for SAP or RHEL for SAP.",
+      "reference": "SAP Note 2369910",
+      "data": {
+        "id": "ubuntu",
+        "version": "24.04"
+      }
+    },
+    {
+      "check": "cpu",
+      "severity": "OK",
+      "message": "2 CPU cores (minimum 2)",
+      "recommendation": "",
+      "reference": "",
+      "data": {
+        "cpus": 2
+      }
+    },
+    {
+      "check": "ram",
+      "severity": "WARNING",
+      "message": "7.8 GB RAM (minimum 16 GB for this profile)",
+      "recommendation": "Size the host with SAP Quick Sizer / sizing guide.",
+      "reference": "",
+      "data": {
+        "ram_gb": 7.8
+      }
+    },
+    {
+      "check": "swap",
+      "severity": "WARNING",
+      "message": "Swap 0.0 GB, recommended 15.7 GB for 7.8 GB RAM",
+      "recommendation": "Add a swap partition/file (mkswap, swapon, /etc/fstab).",
+      "reference": "SAP Note 1597355",
+      "data": {
+        "swap_gb": 0.0,
+        "recommended_gb": 15.7
+      }
+    },
+    {
+      "check": "sysctl",
+      "severity": "WARNING",
+      "message": "vm.max_map_count = 65530 (minimum 2147483647)",
+      "recommendation": "Set in /etc/sysctl.d/sap.conf (or via saptune / tuned 'sap-netweaver' profile) and run 'sysctl --system'.",
+      "reference": "SAP Notes 2578899 / 2772999 / 3108316",
+      "data": {}
+    },
+    {
+      "check": "sysctl",
+      "severity": "WARNING",
+      "message": "kernel.shmmni = 4096 (minimum 32768)",
+      "recommendation": "Set in /etc/sysctl.d/sap.conf (or via saptune / tuned 'sap-netweaver' profile) and run 'sysctl --system'.",
+      "reference": "SAP Notes 2578899 / 2772999 / 3108316",
+      "data": {}
+    },
+    {
+      "check": "sysctl",
+      "severity": "OK",
+      "message": "kernel.sem = 32000\t1024000000\t500\t32000 (minimum 1250 256000 100 8192)",
+      "recommendation": "",
+      "reference": "SAP Notes 2578899 / 2772999 / 3108316",
+      "data": {}
+    },
+    {
+      "check": "sysctl",
+      "severity": "OK",
+      "message": "kernel.shmall = 18446744073692774399 (minimum 1152921504606846720)",
+      "recommendation": "",
+      "reference": "SAP Notes 2578899 / 2772999 / 3108316",
+      "data": {}
+    },
+    {
+      "check": "sysctl",
+      "severity": "OK",
+      "message": "kernel.shmmax = 18446744073692774399 (minimum 18446744073692774399)",
+      "recommendation": "",
+      "reference": "SAP Notes 2578899 / 2772999 / 3108316",
+      "data": {}
+    },
+    {
+      "check": "limits",
+      "severity": "WARNING",
+      "message": "No 'nofile' limit for @sapsys configured",
+      "recommendation": "Create /etc/security/limits.d/99-sap.conf with '@sapsys hard nofile 65536' and soft accordingly.",
+      "reference": "SAP Notes 2772999 / 3108316",
+      "data": {}
+    },
+    {
+      "check": "uuidd",
+      "severity": "CRITICAL",
+      "message": "uuidd is not running - SAP GUID generation would be unsafe",
+      "recommendation": "Install package 'uuidd' and run 'systemctl enable --now uuidd.socket'.",
+      "reference": "SAP Note 1391070",
+      "data": {}
+    },
+    {
+      "check": "hostname",
+      "severity": "OK",
+      "message": "Short hostname 'vm' (2 chars, max 13, allowed: letters, digits, '-'; no leading digit)",
+      "recommendation": "",
+      "reference": "SAP Note 611361",
+      "data": {}
+    },
+    {
+      "check": "name_resolution",
+      "severity": "WARNING",
+      "message": "vm resolves to 127.0.0.1",
+      "recommendation": "Hostname must resolve to the real (non-loopback) IP in /etc/hosts and DNS.",
+      "reference": "SAP Note 611361",
+      "data": {}
+    },
+    {
+      "check": "filesystem",
+      "severity": "OK",
+      "message": "/usr/sap: 59.6 GB free (minimum 20 GB) (/usr/sap does not exist yet, measured on /usr)",
+      "recommendation": "",
+      "reference": "",
+      "data": {
+        "mount": "/usr/sap",
+        "free_gb": 59.6
+      }
+    },
+    {
+      "check": "filesystem",
+      "severity": "OK",
+      "message": "/sapmnt: 59.6 GB free (minimum 10 GB) (/sapmnt does not exist yet, measured on /)",
+      "recommendation": "",
+      "reference": "",
+      "data": {
+        "mount": "/sapmnt",
+        "free_gb": 59.6
+      }
+    },
+    {
+      "check": "filesystem",
+      "severity": "OK",
+      "message": "/tmp: 59.6 GB free (minimum 5 GB)",
+      "recommendation": "",
+      "reference": "",
+      "data": {
+        "mount": "/tmp",
+        "free_gb": 59.6
+      }
+    },
+    {
+      "check": "ports",
+      "severity": "OK",
+      "message": "All SAP ports for instance 00 are free: [3200, 3300, 3600, 50013, 50014, 8000, 44300]",
+      "recommendation": "",
+      "reference": "",
+      "data": {}
+    },
+    {
+      "check": "time_sync",
+      "severity": "UNKNOWN",
+      "message": "Cannot determine NTP status (no systemd/timedatectl)",
+      "recommendation": "",
+      "reference": "",
+      "data": {}
+    },
+    {
+      "check": "kernel",
+      "severity": "OK",
+      "message": "Kernel 6.18.44-fc-v1607 (x86_64)",
+      "recommendation": "",
+      "reference": "",
+      "data": {
+        "kernel": "6.18.44-fc-v1607",
+        "arch": "x86_64"
+      }
+    }
+  ],
+  "raw": {}
+}

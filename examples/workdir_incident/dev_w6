@@ -1,0 +1,10 @@
+---------------------------------------------------
+trc file: "dev_w6", trc level: 1, release: "789"
+---------------------------------------------------
+M Sun Dec 13 10:41:09:512 2026
+M  *** ERROR => ThIRollIn: roll in failed  [thxxhead.c   4501]
+M  ***LOG R49=> ThIRollIn, roll in failed (SIGSEGV received) [thxxhead.c   4510]
+M  ---- C-STACK ----
+M  [0] ab_rfccalli
+M  [1] ThIRollIn
+M  core dumped

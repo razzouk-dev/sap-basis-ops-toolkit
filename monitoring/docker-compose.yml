@@ -1,0 +1,21 @@
+# Prometheus + Grafana for the sapbasis exporter running on the host (port 9680).
+#   sapbasis exporter -c monitoring/targets.yml
+#   docker compose -f monitoring/docker-compose.yml up -d
+#   Grafana: http://localhost:3000 (admin / admin on first login) -> folder "SAP"
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["9090:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:11.4.0
+    depends_on: [prometheus]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    restart: unless-stopped
